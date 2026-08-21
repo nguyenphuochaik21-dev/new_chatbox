@@ -17,9 +17,10 @@ datasource db {
 model User {
   id            String    @id @default(cuid())
   name          String?
-  email         String?   @unique
+  email         String    @unique
   emailVerified DateTime?
   image         String?
+  password     String?   // Hashed password for credentials auth
   role          String    @default("user")
   onlineStatus  String    @default("OFFLINE")
   createdAt     DateTime  @default(now())

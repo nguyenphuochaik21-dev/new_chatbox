@@ -28,9 +28,10 @@
 
 ### Authentication
 - **Solution:** NextAuth.js v5 (Auth.js)
-- **Providers:** Google OAuth only
+- **Providers:** Credentials (Email/Password) - More stable for internal apps
 - **Sessions:** JWT tokens
 - **Adapter:** Prisma Adapter
+- **Password Hashing:** bcrypt (cost factor 10)
 
 ## Real-time Architecture: Supabase Realtime
 

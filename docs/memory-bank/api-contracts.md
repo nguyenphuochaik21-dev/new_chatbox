@@ -5,6 +5,37 @@
 ### Authentication (Handled by NextAuth v5)
 - `/api/auth/*` - NextAuth routes (signin, callback, session, signout)
 
+### Registration
+
+#### POST /api/auth/register
+**Description:** Create a new user account with email/password
+
+**Request:**
+```json
+{
+  "name": "string (required, max 100 chars)",
+  "email": "string (required, valid email)",
+  "password": "string (required, min 6 chars, max 100 chars)"
+}
+```
+
+**Response (201):**
+```json
+{
+  "message": "Đăng ký thành công",
+  "user": {
+    "id": "string",
+    "name": "string",
+    "email": "string"
+  }
+}
+```
+
+**Errors:**
+- 400: Validation error (missing fields, invalid email, password too short)
+- 400: Email already exists ("Email đã được sử dụng")
+- 500: Server error
+
 ---
 
 ### POST /api/setup

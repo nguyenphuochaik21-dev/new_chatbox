@@ -354,6 +354,58 @@
 
 ---
 
+## Migration: Google OAuth → Credentials ✅
+**Status:** COMPLETED
+**Date:** 2026-08-21
+
+### Reason for Migration
+- Google OAuth had persistent `redirect_uri_mismatch` and `client_id` issues on Vercel Preview deployments
+- For internal company app, manual login is acceptable and more stable
+
+### Changes Made
+
+#### 1. Database Schema (`prisma/schema.prisma`)
+- Added `password` field (String?) to User model
+- Changed `email` from optional to required (unique)
+- Ran `npx prisma db push` - schema synced
+- Ran `npx prisma generate` - client updated
+
+#### 2. Authentication (`src/auth.ts`)
+- Removed Google Provider
+- Added Credentials Provider with bcrypt password verification
+- Vietnamese error messages for auth failures
+- JWT session strategy maintained
+
+#### 3. Registration System
+- Created `POST /api/auth/register` endpoint
+- Created `/register` page with form validation
+- Password hashing with bcrypt (cost factor 10)
+- Email uniqueness validation
+
+#### 4. Login Page
+- Removed Google sign-in button
+- Added Email/Password form
+- Show/hide password toggle
+- Link to registration page
+
+### New Dependencies
+- `bcrypt` - Password hashing
+- `@types/bcrypt` - TypeScript types
+
+### Files Created
+- `src/app/(auth)/login/page.tsx` - New login page (moved from component)
+- `src/app/(auth)/register/page.tsx` - Registration page
+- `src/app/api/auth/register/route.ts` - Registration API
+
+### Files Modified
+- `prisma/schema.prisma` - Added password field
+- `src/auth.ts` - Switched to Credentials provider
+
+### Files Removed
+- `src/components/auth/LoginPage.tsx` - Replaced by page.tsx
+
+---
+
 ## Production Cleanup & Audit ✅
 **Status:** COMPLETED
 **Date:** 2026-08-21
@@ -423,7 +475,7 @@
 **Status:** ✅ VERIFIED & AUDITED
 
 ### Features Completed
-- ✅ Google OAuth authentication
+- ✅ **Credentials Authentication** (Email/Password) - No OAuth complexity
 - ✅ Channels with real-time messaging
 - ✅ Direct Messages (DMs)
 - ✅ File and image attachments
@@ -438,6 +490,7 @@
 - ✅ Dark mode toggle
 - ✅ All UI text in Vietnamese
 - ✅ Professional UI design
+- ✅ User registration with password
 
 ### Pre-Deployment Checklist
 
@@ -453,20 +506,18 @@ DIRECT_URL=postgresql://...
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 AUTH_SECRET=generate-a-random-secret
-AUTH_URL=http://localhost:3000
+AUTH_URL=https://your-app.vercel.app
 NEXT_PUBLIC_APP_URL=https://your-app.vercel.app
-GOOGLE_CLIENT_ID=xxx.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=GOCSPX-xxx
 ```
 
 #### Vercel Deployment Steps
 1. Connect repository to Vercel
-2. Add environment variables
+2. Add environment variables (NO GOOGLE credentials needed)
 3. Deploy with `vercel --prod`
-4. Configure Supabase redirect URLs for Google OAuth
 
 ### Notes
 - All UI text in Vietnamese
 - Supabase Storage bucket must be created manually
 - Browser notifications require user permission
 - Build: Zero errors, zero warnings
+- No OAuth/Google setup required - simple email/password login
