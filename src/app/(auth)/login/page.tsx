@@ -1,28 +1,43 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, MessageCircle, Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useTheme } from "next-themes";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [registered, setRegistered] = useState(searchParams.get("registered") === "true");
+  const registered = searchParams.get("registered") === "true";
 
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+
+  // Handle mount and theme
+  useEffect(() => {
+    setMounted(true);
+    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "dark" ? "light" : "dark";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+    document.documentElement.classList.toggle("dark", newTheme === "dark");
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -32,33 +47,55 @@ function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    console.log("Login form submitted!");
+
+    if (!formData.email.trim()) {
+      setError("Email là bắt buộc");
+      return;
+    }
+    if (!formData.password) {
+      setError("Mật khẩu là bắt buộc");
+      return;
+    }
+
     setIsLoading(true);
+    setError(null);
 
     try {
+      console.log("Sending login request...");
       const result = await signIn("credentials", {
         email: formData.email,
         password: formData.password,
         redirect: false,
       });
 
+      console.log("SignIn result:", result);
+
       if (result?.error) {
+        console.error("Login error:", result.error);
         setError(result.error);
         setIsLoading(false);
         return;
       }
 
       // Success - redirect to home
+      console.log("Login success, redirecting...");
       router.push("/");
-    } catch {
+    } catch (err) {
+      console.error("Login exception:", err);
       setError("Đăng nhập thất bại. Vui lòng thử lại.");
       setIsLoading(false);
     }
   };
 
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  };
+  // Show loading while mounting
+  if (!mounted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-900">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
@@ -67,6 +104,7 @@ function LoginForm() {
         onClick={toggleTheme}
         className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-slate-600 dark:text-slate-400 dark:bg-slate-800/50 dark:hover:bg-slate-700/50 transition-colors"
         title={theme === "dark" ? "Chế độ sáng" : "Chế độ tối"}
+        suppressHydrationWarning
       >
         {theme === "dark" ? (
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -114,10 +152,10 @@ function LoginForm() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email */}
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Email
-              </Label>
-              <Input
+              </label>
+              <input
                 id="email"
                 name="email"
                 type="email"
@@ -125,18 +163,19 @@ function LoginForm() {
                 value={formData.email}
                 onChange={handleChange}
                 required
+                disabled={isLoading}
                 autoComplete="email"
-                className="h-11 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                className="w-full h-11 px-4 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
               />
             </div>
 
             {/* Password */}
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="password" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Mật khẩu
-              </Label>
+              </label>
               <div className="relative">
-                <Input
+                <input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
@@ -144,8 +183,9 @@ function LoginForm() {
                   value={formData.password}
                   onChange={handleChange}
                   required
+                  disabled={isLoading}
                   autoComplete="current-password"
-                  className="h-11 pr-10 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                  className="w-full h-11 px-4 pr-12 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
                 />
                 <button
                   type="button"
@@ -158,20 +198,24 @@ function LoginForm() {
             </div>
 
             {/* Submit Button */}
-            <Button
+            <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 text-base font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30"
+              className={`w-full h-11 text-base font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${
+                isLoading
+                  ? "bg-blue-400 cursor-not-allowed text-white"
+                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30"
+              }`}
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                   Đang đăng nhập...
                 </>
               ) : (
                 "Đăng nhập"
               )}
-            </Button>
+            </button>
           </form>
 
           {/* Register Link */}
@@ -198,7 +242,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+      <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-900">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
       </div>
     }>

@@ -1,21 +1,19 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, MessageCircle, Eye, EyeOff } from "lucide-react";
-import { useTheme } from "next-themes";
-import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -24,13 +22,31 @@ export default function RegisterPage() {
     confirmPassword: "",
   });
 
+  // Handle mount and theme
+  useEffect(() => {
+    setMounted(true);
+    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "dark" ? "light" : "dark";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+    document.documentElement.classList.toggle("dark", newTheme === "dark");
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     console.log("Form submitted!");
 
@@ -94,9 +110,14 @@ export default function RegisterPage() {
     }
   };
 
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  };
+  // Show loading while mounting
+  if (!mounted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-900">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
@@ -105,6 +126,7 @@ export default function RegisterPage() {
         onClick={toggleTheme}
         className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-slate-600 dark:text-slate-400 dark:bg-slate-800/50 dark:hover:bg-slate-700/50 transition-colors"
         title={theme === "dark" ? "Chế độ sáng" : "Chế độ tối"}
+        suppressHydrationWarning
       >
         {theme === "dark" ? (
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -149,11 +171,7 @@ export default function RegisterPage() {
           )}
 
           {/* Registration Form */}
-          <form
-            ref={formRef}
-            onSubmit={handleSubmit}
-            className="space-y-5"
-          >
+          <form onSubmit={handleSubmit} className="space-y-5">
             {/* Name */}
             <div className="space-y-2">
               <label htmlFor="name" className="text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -250,12 +268,11 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading || success}
-              className={cn(
-                "w-full h-11 text-base font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2",
+              className={`w-full h-11 text-base font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${
                 isLoading || success
                   ? "bg-blue-400 cursor-not-allowed text-white"
                   : "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30"
-              )}
+              }`}
             >
               {isLoading ? (
                 <>
