@@ -13,10 +13,12 @@ export const proxy = async (req: NextRequest) => {
 
   // Define route patterns
   const isLoginPage = pathname === "/login";
+  const isRegisterPage = pathname === "/register";
   const isAuthRoute = pathname.startsWith("/api/auth");
   const isPublicRoute =
     pathname === "/" ||
     pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon");
@@ -33,13 +35,13 @@ export const proxy = async (req: NextRequest) => {
 
   const isAuthenticated = !!sessionToken;
 
-  // Redirect logged-in users away from login page
-  if (isLoginPage && isAuthenticated) {
+  // Redirect logged-in users away from login/register pages
+  if ((isLoginPage || isRegisterPage) && isAuthenticated) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
   // Redirect unauthenticated users to login (except public routes)
-  if (!isLoginPage && !isAuthenticated && !isPublicRoute) {
+  if (!isLoginPage && !isRegisterPage && !isPublicRoute && !isAuthenticated) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 

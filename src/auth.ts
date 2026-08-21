@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
-  secret: process.env.AUTH_SECRET,
+  secret: process.env.AUTH_SECRET || "dev-secret-please-change-in-production-min-32-chars",
   adapter: PrismaAdapter(prisma),
   providers: [
     Credentials({
