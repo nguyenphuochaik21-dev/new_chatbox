@@ -390,6 +390,33 @@
 
 ---
 
+## Hotfix: Vercel Build - Prisma Client Generation ✅
+**Status:** FIXED
+**Date:** 2026-08-21
+
+### Issue
+**Error:** `Module not found: Can't resolve '@/generated/prisma/client'`
+
+**Root Cause:** The Prisma Client was not being generated on the Vercel build server because `allow-scripts` was blocking automatic generation during `npm install`.
+
+### Solution
+1. Updated `package.json` build script:
+   - From: `"build": "next build"`
+   - To: `"build": "prisma generate && next build"`
+
+2. Verified `.gitignore` keeps `src/generated/prisma` ignored (correct - don't commit generated files)
+
+3. Verified `tsconfig.json` path alias `@/*` → `./src/*` correctly resolves `@/generated/prisma/client`
+
+4. Ran `npm run build` locally - ✅ **Build passes with zero errors**
+
+### Why This Works
+- `prisma generate` runs BEFORE `next build`, ensuring the client exists
+- The generated files are created in `src/generated/prisma` during build time
+- This happens on Vercel's build server, not during `npm install`
+
+---
+
 ## 🚀 PRODUCTION DEPLOYMENT READY 🚀
 
 **Deployment Date:** Ready to deploy
