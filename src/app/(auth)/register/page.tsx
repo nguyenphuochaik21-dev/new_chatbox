@@ -1,21 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, MessageCircle, Eye, EyeOff } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -30,9 +30,9 @@ export default function RegisterPage() {
     setError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError(null);
+    console.log("Form submitted!");
 
     // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
@@ -40,28 +40,54 @@ export default function RegisterPage() {
       return;
     }
 
+    // Validate all fields
+    if (!formData.name.trim()) {
+      setError("Họ và tên là bắt buộc");
+      return;
+    }
+    if (!formData.email.trim()) {
+      setError("Email là bắt buộc");
+      return;
+    }
+    if (!formData.password) {
+      setError("Mật khẩu là bắt buộc");
+      return;
+    }
+    if (formData.password.length < 6) {
+      setError("Mật khẩu phải có ít nhất 6 ký tự");
+      return;
+    }
+
     setIsLoading(true);
+    setError(null);
 
     try {
+      console.log("Sending registration request...");
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
+          name: formData.name.trim(),
+          email: formData.email.trim(),
           password: formData.password,
         }),
       });
 
+      console.log("Response status:", response.status);
       const data = await response.json();
+      console.log("Response data:", data);
 
       if (!response.ok) {
         throw new Error(data.error || "Đăng ký thất bại");
       }
 
-      // Success - redirect to login
-      router.push("/login?registered=true");
+      // Success
+      setSuccess(true);
+      setTimeout(() => {
+        router.push("/login?registered=true");
+      }, 1500);
     } catch (err) {
+      console.error("Registration error:", err);
       setError(err instanceof Error ? err.message : "Đăng ký thất bại");
     } finally {
       setIsLoading(false);
@@ -106,21 +132,34 @@ export default function RegisterPage() {
             </p>
           </div>
 
+          {/* Success Message */}
+          {success && (
+            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+              <p className="text-sm text-green-600 dark:text-green-400 text-center font-medium">
+                ✓ Đăng ký thành công! Đang chuyển hướng...
+              </p>
+            </div>
+          )}
+
           {/* Error Message */}
-          {error && (
+          {error && !success && (
             <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
               <p className="text-sm text-red-600 dark:text-red-400 text-center">{error}</p>
             </div>
           )}
 
           {/* Registration Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
             {/* Name */}
             <div className="space-y-2">
-              <Label htmlFor="name" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="name" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Họ và tên
-              </Label>
-              <Input
+              </label>
+              <input
                 id="name"
                 name="name"
                 type="text"
@@ -128,16 +167,17 @@ export default function RegisterPage() {
                 value={formData.name}
                 onChange={handleChange}
                 required
-                className="h-11 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                disabled={isLoading}
+                className="w-full h-11 px-4 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
               />
             </div>
 
             {/* Email */}
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Email
-              </Label>
-              <Input
+              </label>
+              <input
                 id="email"
                 name="email"
                 type="email"
@@ -145,17 +185,18 @@ export default function RegisterPage() {
                 value={formData.email}
                 onChange={handleChange}
                 required
-                className="h-11 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                disabled={isLoading}
+                className="w-full h-11 px-4 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
               />
             </div>
 
             {/* Password */}
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="password" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Mật khẩu
-              </Label>
+              </label>
               <div className="relative">
-                <Input
+                <input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
@@ -164,7 +205,8 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   required
                   minLength={6}
-                  className="h-11 pr-10 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                  disabled={isLoading}
+                  className="w-full h-11 px-4 pr-12 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
                 />
                 <button
                   type="button"
@@ -178,11 +220,11 @@ export default function RegisterPage() {
 
             {/* Confirm Password */}
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="text-slate-700 dark:text-slate-300">
+              <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Xác nhận mật khẩu
-              </Label>
+              </label>
               <div className="relative">
-                <Input
+                <input
                   id="confirmPassword"
                   name="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
@@ -191,7 +233,8 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   required
                   minLength={6}
-                  className="h-11 pr-10 bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400"
+                  disabled={isLoading}
+                  className="w-full h-11 px-4 pr-12 rounded-lg border bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
                 />
                 <button
                   type="button"
@@ -204,20 +247,27 @@ export default function RegisterPage() {
             </div>
 
             {/* Submit Button */}
-            <Button
+            <button
               type="submit"
-              disabled={isLoading}
-              className="w-full h-11 text-base font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30"
+              disabled={isLoading || success}
+              className={cn(
+                "w-full h-11 text-base font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2",
+                isLoading || success
+                  ? "bg-blue-400 cursor-not-allowed text-white"
+                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30"
+              )}
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                   Đang đăng ký...
                 </>
+              ) : success ? (
+                "✓ Đăng ký thành công!"
               ) : (
                 "Đăng ký"
               )}
-            </Button>
+            </button>
           </form>
 
           {/* Login Link */}
