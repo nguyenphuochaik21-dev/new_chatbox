@@ -34,6 +34,8 @@ model User {
   channels      ChannelMember[]
   messages      Message[]
   dmConversations DmParticipant[]
+  sentFriendRequests   Friendship[] @relation("SentFriendRequests")
+  receivedFriendRequests Friendship[] @relation("ReceivedFriendRequests")
 }
 
 // Account, Session, VerificationToken remain unchanged
@@ -156,4 +158,26 @@ model Message {
 
   @@index([channelId, createdAt])
   @@index([conversationId, createdAt])
+}
+
+// ============================================
+// Friend System
+// ============================================
+
+model Friendship {
+  id        String   @id @default(cuid())
+  status    String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senderId  String
+  sender    User     @relation("SentFriendRequests", fields: [senderId], references: [id], onDelete: Cascade)
+
+  receiverId String
+  receiver   User    @relation("ReceivedFriendRequests", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([status])
 }

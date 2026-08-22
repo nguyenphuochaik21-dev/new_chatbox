@@ -11,9 +11,12 @@ import { ChannelDialog } from "./ChannelDialog";
 import { UserDialog } from "./UserDialog";
 import { SearchDialog } from "./SearchDialog";
 import { ProfileDialog } from "./ProfileDialog";
+import { ManageMembersDialog } from "./ManageMembersDialog";
+import { FriendRequestsDialog } from "./FriendRequestsDialog";
 import { useRealtime, useTypingBroadcast } from "@/hooks/useRealtime";
 import type { Channel, UserPreview, Message, DmConversation } from "@/types";
 import type { UploadResult } from "@/lib/file-upload";
+import { cn } from "@/lib/utils";
 
 // Fetch functions
 async function fetchChannelsAPI(): Promise<Channel[]> {
@@ -99,7 +102,13 @@ export function ChatLayout() {
   const [isUserDialogOpen, setIsUserDialogOpen] = useState(false);
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
+  const [isFriendsDialogOpen, setIsFriendsDialogOpen] = useState(false);
+  const [manageMembersChannel, setManageMembersChannel] = useState<{ id: string; name: string } | null>(null);
+  const [pendingFriendRequests, setPendingFriendRequests] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  // Mobile view state - on mobile, show either sidebar or chat, not both
+  const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
 
   // Notification state
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
@@ -277,6 +286,9 @@ export function ChatLayout() {
     setTypingUsers([]);
     setError(null);
 
+    // On mobile, open the chat view
+    setIsMobileChatOpen(true);
+
     setIsLoadingMessages(true);
     fetchChannelMessagesAPI(channelId)
       .then(setMessages)
@@ -311,6 +323,9 @@ export function ChatLayout() {
     setMessages([]);
     setTypingUsers([]);
     setError(null);
+
+    // On mobile, open the chat view
+    setIsMobileChatOpen(true);
 
     setIsLoadingMessages(true);
     fetchDmMessagesAPI(conversationId)
@@ -517,6 +532,28 @@ export function ChatLayout() {
     setIsSearchDialogOpen(true);
   }, []);
 
+  // Friends handlers
+  const fetchFriendRequests = useCallback(async () => {
+    try {
+      const response = await fetch("/api/friends");
+      if (response.ok) {
+        const data = await response.json();
+        setPendingFriendRequests(data.received?.length || 0);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (status === "authenticated") {
+      fetchFriendRequests();
+      // Poll for friend requests every 30 seconds
+      const interval = setInterval(fetchFriendRequests, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [status, fetchFriendRequests]);
+
   const handleSearchSelectChannel = useCallback((channelId: string) => {
     setIsSearchDialogOpen(false);
     handleChannelSelect(channelId);
@@ -555,6 +592,75 @@ export function ChatLayout() {
   // Determine what to show
   const showMainChat = activeChannelId || activeConversationId;
 
+  // Channel leave handler
+  const handleChannelLeave = useCallback(async (channelId: string) => {
+    if (!confirm("Bạn có chắc muốn rời khỏi kênh này?")) return;
+
+    try {
+      const response = await fetch(`/api/channels/${channelId}/leave`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Lỗi khi rời kênh");
+      }
+
+      // Refresh channels list
+      const updatedChannels = await fetchChannelsAPI();
+      setChannels(updatedChannels);
+
+      // If user was viewing this channel, go back to sidebar
+      if (activeChannelId === channelId) {
+        handleBackToSidebar();
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : "Lỗi khi rời kênh");
+    }
+  }, [activeChannelId]);
+
+  // Channel manage members handler
+  const handleChannelManageMembers = useCallback((channelId: string, channelName: string) => {
+    setManageMembersChannel({ id: channelId, name: channelName });
+  }, []);
+
+  // DM delete handler
+  const handleDmDelete = useCallback(async (conversationId: string) => {
+    if (!confirm("Bạn có chắc muốn xóa cuộc trò chuyện này?")) return;
+
+    try {
+      const response = await fetch(`/api/dm/${conversationId}/leave`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Lỗi khi xóa cuộc trò chuyện");
+      }
+
+      // Refresh conversations list
+      const updatedConversations = await fetchDmConversationsAPI();
+      setDmConversations(updatedConversations);
+
+      // If user was viewing this conversation, go back to sidebar
+      if (activeConversationId === conversationId) {
+        handleBackToSidebar();
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : "Lỗi khi xóa cuộc trò chuyện");
+    }
+  }, [activeConversationId]);
+
+  // Go back to sidebar on mobile
+  const handleBackToSidebar = useCallback(() => {
+    setIsMobileChatOpen(false);
+    setActiveChannelId(null);
+    setActiveConversationId(null);
+    setMessages([]);
+  }, []);
+
   // Get active info
   const activeChannel = channels.find((c) => c.id === activeChannelId);
   const activeConversation = dmConversations.find((c) => c.id === activeConversationId);
@@ -584,31 +690,47 @@ export function ChatLayout() {
   return (
     <>
       <div className="flex h-screen bg-background">
-        {/* Sidebar */}
-        <Sidebar
-          channels={channels}
-          dmConversations={dmConversations}
-          allUsers={allUsers}
-          currentUser={currentUser}
-          activeChannelId={activeChannelId || undefined}
-          activeConversationId={activeConversationId || undefined}
-          onChannelSelect={handleChannelSelect}
-          onConversationSelect={handleDmSelect}
-          onCreateChannel={handleCreateChannelClick}
-          onNewDm={handleNewDmClick}
-          onUserSelect={handleUserSelect}
-          onSettings={handleSettings}
-          onLogout={handleLogout}
-          onSearch={handleOpenSearch}
-          onProfileClick={() => setIsProfileDialogOpen(true)}
-          onlineUsers={onlineUsers}
-          notificationsEnabled={notificationsEnabled}
-          onToggleNotifications={toggleNotifications}
-          notificationPermission={notificationPermission}
-        />
+        {/* Sidebar - hidden on mobile when chat is open */}
+        <div className={cn(
+          "h-full transition-transform duration-300 ease-in-out",
+          // On mobile: slide out when chat is open
+          "md:relative",
+          isMobileChatOpen && "hidden md:flex"
+        )}>
+          <Sidebar
+            channels={channels}
+            dmConversations={dmConversations}
+            allUsers={allUsers}
+            currentUser={currentUser}
+            activeChannelId={activeChannelId || undefined}
+            activeConversationId={activeConversationId || undefined}
+            onChannelSelect={handleChannelSelect}
+            onConversationSelect={handleDmSelect}
+            onCreateChannel={handleCreateChannelClick}
+            onNewDm={handleNewDmClick}
+            onUserSelect={handleUserSelect}
+            onSettings={handleSettings}
+            onLogout={handleLogout}
+            onSearch={handleOpenSearch}
+            onProfileClick={() => setIsProfileDialogOpen(true)}
+            onOpenFriends={() => setIsFriendsDialogOpen(true)}
+            onChannelManageMembers={handleChannelManageMembers}
+            onChannelLeave={handleChannelLeave}
+            onDmDelete={handleDmDelete}
+            onlineUsers={onlineUsers}
+            notificationsEnabled={notificationsEnabled}
+            onToggleNotifications={toggleNotifications}
+            notificationPermission={notificationPermission}
+            pendingFriendRequests={pendingFriendRequests}
+          />
+        </div>
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
+        <div className={cn(
+          "flex-1 flex flex-col h-full",
+          // On mobile: show chat when isMobileChatOpen is true
+          isMobileChatOpen ? "flex" : "hidden md:flex"
+        )}>
           {showMainChat ? (
             <>
               <ChatHeader
@@ -618,6 +740,8 @@ export function ChatLayout() {
                 memberCount={activeChannel?.memberCount}
                 otherUser={otherUser}
                 isConnected={isConnected}
+                showBackButton={true}
+                onBack={handleBackToSidebar}
               />
 
               {error && (
@@ -711,6 +835,19 @@ export function ChatLayout() {
         onOpenChange={setIsProfileDialogOpen}
         currentUser={currentUser}
         onProfileUpdated={handleProfileUpdate}
+      />
+
+      <ManageMembersDialog
+        open={!!manageMembersChannel}
+        onOpenChange={(open) => !open && setManageMembersChannel(null)}
+        channelId={manageMembersChannel?.id || ""}
+        channelName={manageMembersChannel?.name || ""}
+        currentUserId={currentUser.id}
+      />
+
+      <FriendRequestsDialog
+        open={isFriendsDialogOpen}
+        onOpenChange={setIsFriendsDialogOpen}
       />
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Users, Search } from "lucide-react";
+import { Hash, Users, Search, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserPreview } from "@/types";
 
@@ -13,6 +13,8 @@ interface ChatHeaderProps {
   isConnected?: boolean;
   onSearch?: () => void;
   onInfo?: () => void;
+  showBackButton?: boolean;
+  onBack?: () => void;
 }
 
 export function ChatHeader({
@@ -24,10 +26,23 @@ export function ChatHeader({
   isConnected = true,
   onSearch,
   onInfo,
+  showBackButton = false,
+  onBack,
 }: ChatHeaderProps) {
   return (
     <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
+        {/* Back button for mobile */}
+        {showBackButton && onBack && (
+          <button
+            onClick={onBack}
+            className="md:hidden p-1.5 -ml-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            title="Quay lại"
+          >
+            <ChevronLeft className="h-5 w-5 text-slate-600 dark:text-slate-300" />
+          </button>
+        )}
+
         <div className="flex items-center gap-2">
           {type === "channel" ? (
             <>
@@ -67,14 +82,14 @@ export function ChatHeader({
         </div>
 
         {type === "channel" && memberCount !== undefined && (
-          <div className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <div className="hidden sm:flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
             <Users className="h-4 w-4" />
             <span>{memberCount} thành viên</span>
           </div>
         )}
 
         {type === "dm" && otherUser && (
-          <div className="flex items-center gap-1.5 text-sm">
+          <div className="hidden sm:flex items-center gap-1.5 text-sm">
             <span className={cn(
               "inline-block h-2 w-2 rounded-full",
               otherUser.status === "ONLINE" ? "bg-green-500" : "bg-slate-400"
@@ -100,7 +115,7 @@ export function ChatHeader({
           </span>
         </div>
 
-        <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+        <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
 
         {onSearch && (
           <button

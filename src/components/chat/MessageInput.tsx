@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect, KeyboardEvent, useCallback } from "react";
-import { Send, Paperclip, Image as ImageIcon, X, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Send, Paperclip, Image as ImageIcon, X, Loader2, Smile } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { validateFile, uploadFile, formatFileSize, MAX_FILE_SIZE, MAX_IMAGE_SIZE } from "@/lib/file-upload";
+import { validateFile, uploadFile, formatFileSize } from "@/lib/file-upload";
 import type { UploadResult } from "@/lib/file-upload";
 
 interface MessageInputProps {
@@ -182,41 +180,41 @@ export function MessageInput({
   };
 
   const isImage = pendingFile?.type.startsWith("image/") ?? false;
+  const canSend = (message.trim() || pendingFile) && !isUploading && !disabled;
 
   return (
-    <div className="p-4 border-t border-border bg-background">
+    <div className="p-3 md:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
       {/* Pending File Preview */}
       {pendingFile && (
-        <div className="mb-3 p-3 bg-muted rounded-lg">
+        <div className="mb-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl">
           {isUploading ? (
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded bg-background flex items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <div className="h-12 w-12 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
               </div>
               <div className="flex-1">
-                <p className="text-sm font-medium truncate">{pendingFile.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{pendingFile.name}</p>
+                <p className="text-xs text-slate-500">
                   {formatFileSize(pendingFile.size)} • Đang tải lên... {uploadProgress}%
                 </p>
-                <div className="mt-1 h-1 bg-background rounded-full overflow-hidden">
+                <div className="mt-1.5 h-1 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-primary transition-all duration-200"
+                    className="h-full bg-blue-500 transition-all duration-200"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
+              <button
                 onClick={handleRemoveFile}
                 disabled={isUploading}
+                className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors"
               >
-                <X className="h-4 w-4" />
-              </Button>
+                <X className="h-4 w-4 text-slate-500" />
+              </button>
             </div>
           ) : pendingPreview ? (
             <div className="flex items-center gap-3">
-              <div className="relative h-16 w-16 rounded overflow-hidden bg-background">
+              <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-white dark:bg-slate-700">
                 <img
                   src={pendingPreview}
                   alt="Preview"
@@ -224,118 +222,110 @@ export function MessageInput({
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{pendingFile.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{pendingFile.name}</p>
+                <p className="text-xs text-slate-500">
                   {formatFileSize(pendingFile.size)}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
+              <button
                 onClick={handleRemoveFile}
+                className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors"
               >
-                <X className="h-4 w-4" />
-              </Button>
+                <X className="h-4 w-4 text-slate-500" />
+              </button>
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded bg-background flex items-center justify-center">
-                <Paperclip className="h-6 w-6 text-muted-foreground" />
+              <div className="h-12 w-12 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center">
+                <Paperclip className="h-5 w-5 text-slate-500" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{pendingFile.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{pendingFile.name}</p>
+                <p className="text-xs text-slate-500">
                   {formatFileSize(pendingFile.size)}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
+              <button
                 onClick={handleRemoveFile}
+                className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors"
               >
-                <X className="h-4 w-4" />
-              </Button>
+                <X className="h-4 w-4 text-slate-500" />
+              </button>
             </div>
           )}
 
           {/* Upload Error */}
           {uploadError && (
-            <p className="mt-2 text-sm text-destructive">{uploadError}</p>
+            <p className="mt-2 text-sm text-red-500">{uploadError}</p>
           )}
         </div>
       )}
 
+      {/* Messenger-style Input Bar */}
       <div className="flex items-end gap-2">
+        {/* File/Image Buttons */}
+        <div className="flex items-center gap-1">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept={["image/jpeg", "image/png", "image/gif", "image/webp"].join(",")}
+            onChange={handleImageInputChange}
+            className="hidden"
+          />
+          <button
+            onClick={() => imageInputRef.current?.click()}
+            disabled={disabled || isUploading || !!pendingFile}
+            className="p-2.5 rounded-full text-slate-400 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+            title="Gửi hình ảnh"
+          >
+            <ImageIcon className="h-5 w-5" />
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={disabled || isUploading || !!pendingFile}
+            className="p-2.5 rounded-full text-slate-400 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+            title="Đính kèm file"
+          >
+            <Paperclip className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Text Input - Rounded Messenger Style */}
         <div className="flex-1 relative">
-          <Textarea
+          <textarea
             ref={textareaRef}
             value={message}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             disabled={disabled || isUploading}
-            className="min-h-[44px] max-h-[150px] resize-none pr-12"
+            className="w-full px-4 py-2.5 bg-slate-100 dark:bg-slate-800 rounded-2xl text-sm text-slate-900 dark:text-white placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all min-h-[44px] max-h-[150px]"
             rows={1}
           />
-
-          {/* File Attachment Buttons */}
-          <div className="absolute right-2 bottom-2 flex items-center gap-1">
-            <input
-              ref={imageInputRef}
-              type="file"
-              accept={["image/jpeg", "image/png", "image/gif", "image/webp"].join(",")}
-              onChange={handleImageInputChange}
-              className="hidden"
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              onClick={() => imageInputRef.current?.click()}
-              disabled={disabled || isUploading || !!pendingFile}
-              title="Gửi hình ảnh"
-            >
-              <ImageIcon className="h-4 w-4" />
-            </Button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
-              onChange={handleFileInputChange}
-              className="hidden"
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={disabled || isUploading || !!pendingFile}
-              title="Đính kèm file"
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-          </div>
         </div>
 
-        <Button
-          size="icon"
+        {/* Send Button - Circular Blue */}
+        <button
           onClick={handleSend}
-          disabled={
-            (!message.trim() && !pendingFile) ||
-            disabled ||
-            isUploading
-          }
-          className="h-11 w-11"
+          disabled={!canSend}
+          className={cn(
+            "h-11 w-11 rounded-full flex items-center justify-center transition-all",
+            canSend
+              ? "bg-blue-500 hover:bg-blue-600 text-white shadow-md hover:shadow-lg"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+          )}
         >
-          <Send className="h-4 w-4" />
-        </Button>
+          <Send className="h-5 w-5" />
+        </button>
       </div>
-
-      <p className="text-xs text-muted-foreground mt-2 px-1">
-        Nhấn <kbd className="px-1.5 py-0.5 bg-muted rounded text-[10px] font-mono">Enter</kbd> để gửi,{" "}
-        <kbd className="px-1.5 py-0.5 bg-muted rounded text-[10px] font-mono">Shift + Enter</kbd> để xuống dòng
-      </p>
     </div>
   );
 }

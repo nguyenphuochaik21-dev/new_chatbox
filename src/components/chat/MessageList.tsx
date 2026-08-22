@@ -133,7 +133,7 @@ export function MessageList({
     <div className="relative flex-1 flex flex-col">
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto px-4 py-4"
+        className="flex-1 overflow-y-auto px-3 py-4"
         onScroll={handleScroll}
       >
         {isLoading && messages.length === 0 ? (
@@ -156,15 +156,15 @@ export function MessageList({
               <div key={groupIndex}>
                 {/* Date Divider */}
                 <div className="flex items-center my-4">
-                  <div className="flex-1 h-px bg-border" />
+                  <div className="flex-1 h-px bg-transparent" />
                   <span className="px-4 text-xs text-muted-foreground font-medium">
                     {group.date}
                   </span>
-                  <div className="flex-1 h-px bg-border" />
+                  <div className="flex-1 h-px bg-transparent" />
                 </div>
 
                 {/* Messages */}
-                <div className="space-y-4">
+                <div className="space-y-1">
                   {group.messages.map((message, messageIndex) => {
                     const isCurrentUser = message.userId === currentUserId;
                     const showAvatar =
@@ -180,215 +180,199 @@ export function MessageList({
                     return (
                       <div
                         key={message.id}
-                        className="group"
+                        className="group relative"
                         onMouseEnter={() => setHoveredMessageId(message.id)}
                         onMouseLeave={() => setHoveredMessageId(null)}
                       >
-                        <div className={cn("flex gap-3", isCurrentUser && "flex-row-reverse")}>
-                          {showAvatar ? (
-                            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0 overflow-hidden">
-                              {message.user.image ? (
-                                <img
-                                  src={message.user.image}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <span className="text-sm font-medium">
-                                  {(message.user.name || "?").charAt(0).toUpperCase()}
-                                </span>
-                              )}
+                        {/* Messenger-style message layout */}
+                        <div className={cn("flex gap-2 px-2", isCurrentUser && "flex-row-reverse")}>
+                          {/* Avatar for other users */}
+                          {!isCurrentUser && (
+                            <div className="flex-shrink-0 w-8">
+                              {showAvatar ? (
+                                <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center overflow-hidden">
+                                  {message.user.image ? (
+                                    <img
+                                      src={message.user.image}
+                                      alt=""
+                                      className="h-full w-full object-cover rounded-full"
+                                    />
+                                  ) : (
+                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                      {(message.user.name || "?").charAt(0).toUpperCase()}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : null}
                             </div>
-                          ) : (
-                            <div className="w-8" />
                           )}
 
-                          <div
-                            className={cn(
-                              "max-w-[70%] flex flex-col",
-                              isCurrentUser && "items-end"
-                            )}
-                          >
-                            {showAvatar && (
-                              <div
-                                className={cn(
-                                  "flex items-baseline gap-2 mb-1",
-                                  isCurrentUser && "flex-row-reverse"
-                                )}
-                              >
-                                <span className="text-sm font-medium text-foreground">
+                          {/* Message content */}
+                          <div className={cn("max-w-[75%] flex flex-col", isCurrentUser && "items-end")}>
+                            {/* Sender name and time */}
+                            {showAvatar && !isCurrentUser && (
+                              <div className="flex items-baseline gap-2 mb-1 ml-1">
+                                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                                   {message.user.name || "Người dùng"}
                                 </span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="text-[10px] text-slate-400">
                                   {formatTime(message.createdAt)}
                                 </span>
                                 {message.updatedAt && message.updatedAt !== message.createdAt && (
-                                  <span className="text-xs text-muted-foreground italic">
-                                    (đã chỉnh sửa)
+                                  <span className="text-[10px] text-slate-400 italic">
+                                    (đã sửa)
                                   </span>
                                 )}
                               </div>
                             )}
 
-                            {/* Message Content with Attachment */}
-                            <div className="space-y-1 relative">
-                              {/* Action menu for current user's messages */}
-                              {isCurrentUser && onEditMessage && onDeleteMessage && (
-                                <div
-                                  className={cn(
-                                    "absolute top-0 z-10",
-                                    isCurrentUser ? "right-0 -translate-x-1" : "left-0 translate-x-1"
-                                  )}
+                            {/* Action menu for current user's messages */}
+                            {isCurrentUser && isHovered && onEditMessage && onDeleteMessage && (
+                              <div className="absolute -top-8 right-2 z-10 flex items-center gap-1 bg-white dark:bg-slate-800 rounded-full shadow-lg px-2 py-1 border border-slate-200 dark:border-slate-700">
+                                <button
+                                  onClick={() => startEditing(message)}
+                                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+                                  title="Chỉnh sửa"
                                 >
-                                  <div className="relative">
-                                    <button
-                                      onClick={() => setHoveredMessageId(isHovered ? null : message.id)}
-                                      className={cn(
-                                        "p-1 rounded-full bg-muted/80 hover:bg-muted transition-colors opacity-0 group-hover:opacity-100",
-                                        isHovered && "opacity-100"
-                                      )}
-                                    >
-                                      <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
-                                    </button>
+                                  <Edit className="h-3.5 w-3.5 text-slate-500" />
+                                </button>
+                                <button
+                                  onClick={() => handleDelete(message.id)}
+                                  className="p-1 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                                  title="Xóa"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                </button>
+                              </div>
+                            )}
 
-                                    {isHovered && (
-                                      <div
-                                        className={cn(
-                                          "absolute top-full mt-1 bg-background border border-border rounded-md shadow-lg overflow-hidden min-w-[120px]",
-                                          isCurrentUser ? "right-0" : "left-0"
-                                        )}
-                                      >
-                                        <button
-                                          onClick={() => startEditing(message)}
-                                          className="flex items-center gap-2 w-full px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
-                                        >
-                                          <Edit className="h-4 w-4" />
-                                          Chỉnh sửa
-                                        </button>
-                                        <button
-                                          onClick={() => handleDelete(message.id)}
-                                          className="flex items-center gap-2 w-full px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                                        >
-                                          <Trash2 className="h-4 w-4" />
-                                          Xóa
-                                        </button>
-                                      </div>
+                            {/* Edit Mode */}
+                            {isEditing ? (
+                              <div className="space-y-2 max-w-[100%]">
+                                <textarea
+                                  value={editContent}
+                                  onChange={(e) => setEditContent(e.target.value)}
+                                  className="w-full px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-700 border-0 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  rows={2}
+                                  autoFocus
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" && !e.shiftKey) {
+                                      e.preventDefault();
+                                      saveEdit();
+                                    }
+                                    if (e.key === "Escape") {
+                                      cancelEditing();
+                                    }
+                                  }}
+                                />
+                                <div className="flex gap-2 justify-end">
+                                  <button
+                                    onClick={cancelEditing}
+                                    className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full bg-slate-200 dark:bg-slate-600 hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    Hủy
+                                  </button>
+                                  <button
+                                    onClick={saveEdit}
+                                    disabled={!editContent.trim()}
+                                    className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full bg-blue-500 text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    Lưu
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                {/* Image Attachment */}
+                                {message.attachmentType === "image" && message.attachmentUrl && (
+                                  <a
+                                    href={message.attachmentUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="block relative group/image"
+                                  >
+                                    <img
+                                      src={message.attachmentUrl}
+                                      alt={message.attachmentName || "Hình ảnh"}
+                                      className={cn(
+                                        "max-w-full max-h-64 object-cover rounded-2xl",
+                                        isCurrentUser ? "rounded-br-sm" : "rounded-bl-sm"
+                                      )}
+                                    />
+                                    <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/10 transition-colors rounded-2xl" />
+                                  </a>
+                                )}
+
+                                {/* File Attachment */}
+                                {message.attachmentType === "file" && message.attachmentUrl && (
+                                  <a
+                                    href={message.attachmentUrl}
+                                    download={message.attachmentName || "file"}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={cn(
+                                      "flex items-center gap-3 p-3 rounded-2xl transition-colors max-w-[250px]",
+                                      isCurrentUser
+                                        ? "bg-blue-500 text-white hover:bg-blue-600 rounded-br-sm"
+                                        : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-bl-sm"
+                                    )}
+                                  >
+                                    <div className={cn(
+                                      "h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0",
+                                      isCurrentUser ? "bg-blue-400" : "bg-slate-200 dark:bg-slate-700"
+                                    )}>
+                                      <FileText className={cn("h-5 w-5", isCurrentUser ? "text-white" : "text-slate-500")} />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium truncate">
+                                        {message.attachmentName || "File đính kèm"}
+                                      </p>
+                                      <p className={cn(
+                                        "text-xs flex items-center gap-1",
+                                        isCurrentUser ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
+                                      )}>
+                                        Nhấn để tải xuống
+                                        <Download className="h-3 w-3" />
+                                      </p>
+                                    </div>
+                                  </a>
+                                )}
+
+                                {/* Text Content - Messenger style bubbles */}
+                                {message.content && (
+                                  <div
+                                    className={cn(
+                                      "px-3 py-2 text-sm whitespace-pre-wrap break-words leading-relaxed",
+                                      isCurrentUser
+                                        ? "bg-blue-500 text-white rounded-2xl rounded-br-sm"
+                                        : "bg-slate-100 dark:bg-slate-800 rounded-2xl rounded-bl-sm"
+                                    )}
+                                  >
+                                    {message.content}
+                                  </div>
+                                )}
+
+                                {/* Time for own messages (shown below bubble) */}
+                                {isCurrentUser && (
+                                  <div className="flex items-center justify-end gap-1 mt-0.5 mr-1">
+                                    <span className="text-[10px] text-slate-400">
+                                      {formatTime(message.createdAt)}
+                                    </span>
+                                    {message.updatedAt && message.updatedAt !== message.createdAt && (
+                                      <span className="text-[10px] text-slate-400 italic">
+                                        (đã sửa)
+                                      </span>
                                     )}
                                   </div>
-                                </div>
-                              )}
-
-                              {/* Edit Mode */}
-                              {isEditing ? (
-                                <div className="space-y-2">
-                                  <textarea
-                                    value={editContent}
-                                    onChange={(e) => setEditContent(e.target.value)}
-                                    className="w-full px-3 py-2 rounded-lg bg-background border border-border text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary"
-                                    rows={3}
-                                    autoFocus
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter" && !e.shiftKey) {
-                                        e.preventDefault();
-                                        saveEdit();
-                                      }
-                                      if (e.key === "Escape") {
-                                        cancelEditing();
-                                      }
-                                    }}
-                                  />
-                                  <div className="flex gap-2 justify-end">
-                                    <button
-                                      onClick={cancelEditing}
-                                      className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-md bg-muted hover:bg-muted/80 transition-colors"
-                                    >
-                                      <X className="h-4 w-4" />
-                                      Hủy
-                                    </button>
-                                    <button
-                                      onClick={saveEdit}
-                                      disabled={!editContent.trim()}
-                                      className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                      <Check className="h-4 w-4" />
-                                      Lưu
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <>
-                                  {/* Image Attachment */}
-                                  {message.attachmentType === "image" && message.attachmentUrl && (
-                                    <div
-                                      className={cn(
-                                        "rounded-lg overflow-hidden max-w-full",
-                                        isCurrentUser ? "rounded-tr-none" : "rounded-tl-none"
-                                      )}
-                                    >
-                                      <a
-                                        href={message.attachmentUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="block relative group"
-                                      >
-                                        <img
-                                          src={message.attachmentUrl}
-                                          alt={message.attachmentName || "Hình ảnh"}
-                                          className="max-w-full max-h-80 object-contain rounded-lg"
-                                        />
-                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
-                                          <ExternalLink className="h-6 w-6 text-white" />
-                                        </div>
-                                      </a>
-                                    </div>
-                                  )}
-
-                                  {/* File Attachment */}
-                                  {message.attachmentType === "file" && message.attachmentUrl && (
-                                    <a
-                                      href={message.attachmentUrl}
-                                      download={message.attachmentName || "file"}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={cn(
-                                        "flex items-center gap-3 p-3 rounded-lg bg-muted hover:bg-muted/80 transition-colors max-w-xs",
-                                        isCurrentUser
-                                          ? "bg-primary/10 hover:bg-primary/20 rounded-tr-none"
-                                          : "bg-muted rounded-tl-none"
-                                      )}
-                                    >
-                                      <div className="h-10 w-10 rounded-lg bg-background flex items-center justify-center flex-shrink-0">
-                                        <FileText className="h-5 w-5 text-muted-foreground" />
-                                      </div>
-                                      <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-medium truncate">
-                                          {message.attachmentName || "File đính kèm"}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                          Nhấn để tải xuống
-                                          <Download className="h-3 w-3" />
-                                        </p>
-                                      </div>
-                                    </a>
-                                  )}
-
-                                  {/* Text Content */}
-                                  {message.content && (
-                                    <div
-                                      className={cn(
-                                        "px-3 py-2 rounded-lg text-sm whitespace-pre-wrap break-words",
-                                        isCurrentUser
-                                          ? "bg-primary text-primary-foreground rounded-tr-none"
-                                          : "bg-muted rounded-tl-none"
-                                      )}
-                                    >
-                                      {message.content}
-                                    </div>
-                                  )}
-                                </>
-                              )}
-                            </div>
+                                )}
+                              </>
+                            )}
                           </div>
+
+                          {/* Spacer for own messages to balance layout */}
+                          {isCurrentUser && <div className="w-8 flex-shrink-0" />}
                         </div>
                       </div>
                     );
@@ -399,13 +383,13 @@ export function MessageList({
 
             {/* Typing Indicator */}
             {typingUsers.length > 0 && (
-              <div className="flex items-center gap-2 mt-4 text-sm text-muted-foreground">
-                <div className="flex gap-1">
-                  <span className="animate-bounce">.</span>
-                  <span className="animate-bounce delay-100">.</span>
-                  <span className="animate-bounce delay-200">.</span>
+              <div className="flex items-center gap-2 mt-4 ml-10">
+                <div className="flex gap-1 px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-2xl rounded-bl-sm">
+                  <span className="animate-bounce text-slate-500">●</span>
+                  <span className="animate-bounce delay-75 text-slate-500">●</span>
+                  <span className="animate-bounce delay-150 text-slate-500">●</span>
                 </div>
-                <span>
+                <span className="text-xs text-slate-500">
                   {typingUsers.length === 1
                     ? `${typingUsers[0].name || "Người dùng"} đang nhập...`
                     : typingUsers.length === 2
@@ -422,7 +406,7 @@ export function MessageList({
       {showScrollButton && (
         <button
           onClick={scrollToBottom}
-          className="absolute bottom-4 right-4 p-2 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-colors"
+          className="absolute bottom-4 right-4 p-2 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full shadow-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700"
         >
           <svg
             className="h-5 w-5"

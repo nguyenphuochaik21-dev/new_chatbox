@@ -38,6 +38,9 @@ export function useRealtime({
   const messagesChannelRef = useRef<RealtimeChannel | null>(null);
   const typingChannelRef = useRef<RealtimeChannel | null>(null);
   const presenceChannelRef = useRef<RealtimeChannel | null>(null);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+  const MAX_RECONNECT_ATTEMPTS = 5;
 
   const typingTimeoutsRef = useRef<Record<string, NodeJS.Timeout>>({});
 
@@ -76,13 +79,35 @@ export function useRealtime({
     return userData;
   };
 
+  // Schedule reconnection with exponential backoff
+  const scheduleReconnect = useCallback(() => {
+    if (reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
+      console.error("[Realtime] Max reconnection attempts reached");
+      return;
+    }
+
+    const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
+    reconnectAttemptsRef.current++;
+
+    console.log(`[Realtime] Scheduling reconnect attempt ${reconnectAttemptsRef.current} in ${delay}ms`);
+
+    reconnectTimeoutRef.current = setTimeout(() => {
+      // Force re-render to trigger subscription
+      setIsConnected(false);
+    }, delay);
+  }, []);
+
   // Subscribe to messages for the current channel or DM
   useEffect(() => {
     const supabase = getSupabase();
-    if (!targetId || !supabase) return;
+    if (!targetId || !supabase) {
+      console.log("[Realtime] No target ID or Supabase client unavailable");
+      return;
+    }
 
     // Clean up previous subscription
     if (messagesChannelRef.current) {
+      console.log("[Realtime] Cleaning up previous subscription");
       messagesChannelRef.current.unsubscribe();
     }
 
@@ -90,6 +115,8 @@ export function useRealtime({
     const filter = targetType === "channel"
       ? `channelId=eq.${channelId}`
       : `conversationId=eq.${conversationId}`;
+
+    console.log(`[Realtime] Subscribing to messages:${targetId} with filter: ${filter}`);
 
     const channel = supabase
       .channel(`messages:${targetId}`)
@@ -102,6 +129,8 @@ export function useRealtime({
           filter,
         },
         async (payload: RealtimePostgresInsertPayload<Record<string, unknown>>) => {
+          console.log("[Realtime] INSERT event received:", payload.new);
+
           const newMessage = payload.new as {
             id: string;
             content: string;
@@ -109,13 +138,20 @@ export function useRealtime({
             userId: string;
             channelId?: string;
             conversationId?: string;
+            deleted?: boolean;
           };
 
           // Skip if this is our own message (already added optimistically)
-          if (newMessage.userId === currentUserId) return;
+          if (newMessage.userId === currentUserId) {
+            console.log("[Realtime] Skipping own message");
+            return;
+          }
 
           // Skip deleted messages
-          if ((payload.new as { deleted?: boolean }).deleted) return;
+          if (newMessage.deleted) {
+            console.log("[Realtime] Skipping deleted message");
+            return;
+          }
 
           // Fetch full user data for the message
           const userData = await fetchUserData(newMessage.userId);
@@ -134,7 +170,10 @@ export function useRealtime({
                 image: userData.image,
               },
             };
+            console.log("[Realtime] Calling onNewMessage callback");
             onNewMessage?.(message);
+          } else {
+            console.warn("[Realtime] Could not fetch user data for message");
           }
         }
       )
@@ -147,6 +186,8 @@ export function useRealtime({
           filter,
         },
         async (payload: RealtimePostgresUpdatePayload<Record<string, unknown>>) => {
+          console.log("[Realtime] UPDATE event received:", payload.new);
+
           const updatedMessage = payload.new as {
             id: string;
             content: string;
@@ -160,6 +201,7 @@ export function useRealtime({
 
           // Handle delete (soft delete)
           if (updatedMessage.deleted) {
+            console.log("[Realtime] Handling soft delete");
             onDeleteMessage?.(updatedMessage.id);
             return;
           }
@@ -198,21 +240,44 @@ export function useRealtime({
           filter,
         },
         (payload: RealtimePostgresDeletePayload<Record<string, unknown>>) => {
+          console.log("[Realtime] DELETE event received:", payload.old);
           const deletedId = payload.old.id as string;
           onDeleteMessage?.(deletedId);
         }
       )
       .subscribe((status: string) => {
-        setIsConnected(status === "SUBSCRIBED");
+        console.log(`[Realtime] Subscription status: ${status}`);
+
+        if (status === "SUBSCRIBED") {
+          console.log("[Realtime] Successfully subscribed!");
+          setIsConnected(true);
+          reconnectAttemptsRef.current = 0; // Reset on successful connection
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("[Realtime] Channel error - attempting reconnect");
+          setIsConnected(false);
+          scheduleReconnect();
+        } else if (status === "CLOSED") {
+          console.log("[Realtime] Channel closed");
+          setIsConnected(false);
+        }
       });
 
     messagesChannelRef.current = channel;
 
-    return () => {
+    // Store unsubscribe function for cleanup
+    const unsubscribe = () => {
+      console.log("[Realtime] Unsubscribing from messages channel");
       channel.unsubscribe();
       messagesChannelRef.current = null;
     };
-  }, [targetId, targetType, channelId, conversationId, currentUserId, onNewMessage, onUpdateMessage, onDeleteMessage]);
+
+    return () => {
+      unsubscribe();
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+    };
+  }, [targetId, targetType, channelId, conversationId, currentUserId, onNewMessage, onUpdateMessage, onDeleteMessage, scheduleReconnect]);
 
   // Subscribe to typing indicators using Broadcast
   useEffect(() => {
@@ -221,8 +286,11 @@ export function useRealtime({
 
     // Clean up previous subscription
     if (typingChannelRef.current) {
+      console.log("[Realtime] Cleaning up typing channel");
       typingChannelRef.current.unsubscribe();
     }
+
+    console.log(`[Realtime] Subscribing to typing:${targetId}`);
 
     const channel = supabase.channel(`typing:${targetId}`, {
       config: {
@@ -233,6 +301,7 @@ export function useRealtime({
     channel
       .on("broadcast", { event: "typing" }, (payload: { payload: TypingPayload }) => {
         const { userId, userName, isTyping } = payload.payload;
+        console.log(`[Realtime] Typing event: ${userName} - ${isTyping ? "started" : "stopped"}`);
 
         // Don't process our own typing events
         if (userId === currentUserId) return;
@@ -263,11 +332,14 @@ export function useRealtime({
           clearTypingTimeout(userId);
         }
       })
-      .subscribe();
+      .subscribe((status: string) => {
+        console.log(`[Realtime] Typing channel status: ${status}`);
+      });
 
     typingChannelRef.current = channel;
 
     return () => {
+      console.log("[Realtime] Unsubscribing from typing channel");
       channel.unsubscribe();
       typingChannelRef.current = null;
     };
@@ -280,10 +352,13 @@ export function useRealtime({
 
     // Clean up previous subscription
     if (presenceChannelRef.current) {
+      console.log("[Realtime] Cleaning up presence channel");
       presenceChannelRef.current.unsubscribe();
     }
 
-    const channel = supabase.channel("presence", {
+    console.log(`[Realtime] Subscribing to presence for user: ${currentUserId}`);
+
+    const channel = supabase.channel(`presence:${currentUserId}`, {
       config: {
         presence: {
           key: currentUserId,
@@ -293,6 +368,7 @@ export function useRealtime({
 
     channel
       .on("presence", { event: "sync" }, () => {
+        console.log("[Realtime] Presence sync");
         const state = channel.presenceState<PresenceState>();
         const users: Record<string, PresenceState> = {};
 
@@ -303,9 +379,11 @@ export function useRealtime({
           }
         });
 
+        console.log("[Realtime] Online users:", Object.keys(users));
         setOnlineUsers(users);
       })
       .on("presence", { event: "join" }, ({ key, newPresences }: { key: string; newPresences: unknown[] }) => {
+        console.log(`[Realtime] User joined: ${key}`);
         const pres = newPresences as PresenceState[];
         if (pres.length > 0) {
           setOnlineUsers((prev) => ({
@@ -315,6 +393,7 @@ export function useRealtime({
         }
       })
       .on("presence", { event: "leave" }, ({ key }: { key: string }) => {
+        console.log(`[Realtime] User left: ${key}`);
         setOnlineUsers((prev) => {
           const updated = { ...prev };
           delete updated[key];
@@ -322,7 +401,9 @@ export function useRealtime({
         });
       })
       .subscribe(async (status: string) => {
+        console.log(`[Realtime] Presence channel status: ${status}`);
         if (status === "SUBSCRIBED") {
+          console.log("[Realtime] Tracking presence for current user");
           await channel.track({
             userId: currentUserId,
             userName: currentUserName,
@@ -335,6 +416,7 @@ export function useRealtime({
     presenceChannelRef.current = channel;
 
     return () => {
+      console.log("[Realtime] Unsubscribing from presence channel");
       channel.unsubscribe();
       presenceChannelRef.current = null;
     };
@@ -365,6 +447,8 @@ export function useTypingBroadcast(channelId: string | null) {
     const supabase = getSupabase();
     if (!channelId || !supabase) return;
 
+    console.log(`[TypingBroadcast] Setting up broadcast channel for: ${channelId}`);
+
     const channel = supabase.channel(`typing:${channelId}`, {
       config: {
         broadcast: { self: false },
@@ -375,6 +459,7 @@ export function useTypingBroadcast(channelId: string | null) {
     typingChannelRef.current = channel;
 
     return () => {
+      console.log("[TypingBroadcast] Cleaning up broadcast channel");
       channel.unsubscribe();
       typingChannelRef.current = null;
     };
@@ -382,7 +467,10 @@ export function useTypingBroadcast(channelId: string | null) {
 
   const broadcastTyping = useCallback(
     (userId: string, userName: string, isTyping: boolean) => {
-      if (!typingChannelRef.current || !channelId) return;
+      if (!typingChannelRef.current || !channelId) {
+        console.warn("[TypingBroadcast] Cannot broadcast: channel not ready");
+        return;
+      }
 
       const now = Date.now();
       // Throttle: only broadcast if enough time has passed since last broadcast
@@ -391,6 +479,8 @@ export function useTypingBroadcast(channelId: string | null) {
       }
 
       lastBroadcastRef.current = now;
+
+      console.log(`[TypingBroadcast] Broadcasting: ${userName} is ${isTyping ? "typing..." : "stopped"}`);
 
       typingChannelRef.current.send({
         type: "broadcast",
